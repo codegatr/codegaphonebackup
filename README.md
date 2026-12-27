@@ -6,6 +6,8 @@ Windows üzerinden iPhone fotoğraflarını ve videolarını USB ile tek yönlü
 
 ![Örnek verilerle yedekleme ekranı](docs/home.png)
 
+Pencereyi ekranınıza göre büyütebilir, Tab ve Shift+Tab ile kontroller arasında gezinebilir, Enter ile seçim yapabilirsiniz. Doluluk halkaları kullanılan alanı gösterir. Yedek hedefi kartına tıklayarak klasörleri yeniden sayabilir, Geçmiş satırlarına tıklayarak işlem ayrıntılarını okuyabilirsiniz.
+
 ## İlk kullanım
 
 1. Windows 64 bit üzerinde kurulum dosyasını açın. Yazabildiğiniz bir yedek klasörü seçin.

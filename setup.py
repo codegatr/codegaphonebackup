@@ -15,7 +15,7 @@ BASE = Path(__file__).resolve().parent
 NAME = "CODEGA iPhone Backup Solutions"
 NAVY = "#102342"
 GRAY = "#52637E"
-BLUE = "#205DE1"
+BLUE = "#165FEA"
 
 
 def shortcuts(remove=False):
@@ -48,10 +48,10 @@ def wizard():
     w.resizable(False, False)
     w.iconbitmap(str(BASE / "codega.ico"))
     w.configure(bg="white")
-    hero = tk.PhotoImage(
-        data=__import__("base64").b64encode((BASE / "setup.png").read_bytes()),
-        format="png",
-    ).subsample(3)
+    from PIL import Image, ImageTk, ImageDraw
+
+    with Image.open(BASE / "setup.png") as art:
+        hero = ImageTk.PhotoImage(art.resize((342, 512), Image.Resampling.LANCZOS))
     logo = tk.PhotoImage(file=str(BASE / "logo.png"))
     c = tk.Canvas(w, width=342, height=512, highlightthickness=0, bg="#020925")
     c.pack(side="left")
@@ -89,17 +89,35 @@ def wizard():
         return l
 
     def button(x, y, s, fn, main=False, width=130):
+        def face(color):
+            img = Image.new("RGB", (width * 2, 78), "white")
+            ImageDraw.Draw(img).rounded_rectangle((0, 0, width * 2 - 1, 77), 22, color)
+            return ImageTk.PhotoImage(img.resize((width, 39), Image.Resampling.LANCZOS))
+
+        normal = face(BLUE if main else "#EAF1FF")
+        hover = face("#124AC4" if main else "#D5E6FF")
         z = tk.Button(
             panel,
             text=s,
+            image=normal,
+            compound="center",
             command=fn,
             font=("Segoe UI", -14, "bold"),
             relief="flat",
-            bg=BLUE if main else "#EAF0FD",
+            overrelief="flat",
+            bg="white",
+            activebackground="white",
             fg="white" if main else BLUE,
+            activeforeground="white" if main else BLUE,
             cursor="hand2",
             bd=0,
+            highlightthickness=0,
+            padx=0,
+            pady=0,
         )
+        z.bind("<Enter>", lambda e: z.configure(image=hover))
+        z.bind("<Leave>", lambda e: z.configure(image=normal))
+        z.bind("<Return>", lambda e: z.invoke())
         z.place(x=x, y=y, width=width, height=39)
         return z
 
@@ -227,6 +245,8 @@ def wizard():
         nonlocal status
         for v in panel.winfo_children():
             v.destroy()
+        tk.Frame(panel, bg="#E1E9F4").place(x=34, y=419, width=412, height=1)
+        label(358, 57, f"Adım {step + 1} / 3", 13, GRAY, True, 92)
         for i in range(3):
             tk.Frame(panel, bg=BLUE if i <= step else "#E2E9F5").place(
                 x=34 + 140 * i, y=33, width=133, height=4
@@ -250,7 +270,16 @@ def wizard():
             )
             label(32, 220, "Hedef klasör", 14, NAVY, True)
             entry = tk.Entry(
-                panel, textvariable=folder, font=("Segoe UI", -15), relief="solid", bd=1
+                panel,
+                textvariable=folder,
+                font=("Segoe UI", -15),
+                relief="flat",
+                bd=6,
+                bg="#F3F6FB",
+                fg=NAVY,
+                highlightthickness=1,
+                highlightbackground="#CFDAED",
+                highlightcolor=BLUE,
             )
             entry.place(x=34, y=250, width=306, height=39)
             entry.xview_moveto(1)
@@ -267,7 +296,7 @@ def wizard():
             if EXE.exists():
                 button(34, 441, "Kaldır", remove, width=90)
         elif step == 1:
-            label(32, 89, "iPhone’unu eşleştir", 26, NAVY, True)
+            label(32, 89, "iPhone’unuzu eşleştirin", 26, NAVY, True)
             label(
                 32,
                 137,

@@ -168,12 +168,12 @@ def frame(t, stage, tag, total, received=0, busy=False, current=VERSION, hover="
             "ready": (
                 "İşlem bitince kurulabilir. Yedekleme kesilmez."
                 if busy
-                else "Ayarların ve mevcut yedeklerin korunur."
+                else "Ayarlarınız ve mevcut yedekleriniz korunur."
             ),
             "waiting": "İşlem bittiğinde indirme otomatik başlayacak.",
             "checking": "Boyut ve SHA-256 kontrol ediliyor.",
-            "done": "Ayarların ve yedeklerin korundu.",
-            "error": "Bağlantını kontrol edip tekrar deneyebilirsin.",
+            "done": "Ayarlarınız ve yedekleriniz korundu.",
+            "error": "Bağlantınızı kontrol edip tekrar deneyin.",
         }[stage]
         label(d, 236, 329, note, 14, "#536780")
 
@@ -181,8 +181,8 @@ def frame(t, stage, tag, total, received=0, busy=False, current=VERSION, hover="
         over = hover == ("right" if primary else "left")
         d.rounded_rectangle(
             pts(x1, 374, x2, 419),
-            23 * S,
-            fill=("#004FC9" if over else "#0967E3")
+            14 * S,
+            fill=("#004FC9" if over else "#165FEA")
             if primary
             else ("#DCE6F8" if over else "#ECF1FA"),
         )
@@ -203,7 +203,7 @@ def frame(t, stage, tag, total, received=0, busy=False, current=VERSION, hover="
     elif stage == "waiting":
         button(108, 364, "Beklemeyi iptal et", False)
     else:
-        label(d, 236, 394, "Pencereyi kapatsan da işlem devam eder.", 13, "#586984")
+        label(d, 236, 394, "Pencereyi kapatırsanız işlem devam eder.", 13, "#586984")
     return im.resize((W, H), Image.Resampling.LANCZOS)
 
 

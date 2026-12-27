@@ -1,3 +1,9 @@
+## CODEGA Phone Backup 1.5.0
+
+- Ölçeklenebilir ana ekran, renkli arşiv kartları ve cihaz ile yedek hedefi için ayrı doluluk göstergeleri eklendi.
+- Bağlantı kesildiğinde hedefe yeniden erişmeyi deneyebilirsiniz. İşlem başlığına veya geçmişteki bir kayda tıklayarak ayrıntıları okuyabilirsiniz.
+- Araçlar, geçmiş, kurulum ve animasyonlu güncelleme ekranındaki kontroller yenilendi. Ana ekranda klavye gezintisi eklendi.
+
 ## CODEGA Phone Backup 1.4.1
 
 - Windows USB izleyicisi eski paketi kullanırken de güncelleme yapılabilir. Önceki sürüm kurulum bitene kadar korunur.
