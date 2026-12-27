@@ -1,0 +1,25 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.spec
+*.log
+*.bak
+*.part
+*.zip
+*.exe
+*.jsonl
+.kayit/
+Resimler/
+Videolar/
+Rehber/
+Cihaz-Yedekleri/
+Apple Verileri/
+Raporlar/
+settings.json
+icloud.json
+telefon.sha256
+durum.txt
+usb.txt
+.env*
