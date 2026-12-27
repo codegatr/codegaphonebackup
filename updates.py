@@ -5,6 +5,7 @@ import json
 import os
 import re
 import tempfile
+import uuid
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -85,11 +86,29 @@ def replace(exe, package, expected):
         if hashlib.file_digest(f, "sha256").hexdigest() != expected:
             raise ValueError("Kurulum dosyası değişmiş.")
     old = exe.with_name("CODEGA-previous.bak")
+    # A Windows watcher may still have the earlier image mapped. Rename it
+    # first, keep it available until the new installation has succeeded.
+    previous = exe.with_name("CODEGA-retired-" + uuid.uuid4().hex + ".bak")
     if old.exists():
-        old.unlink()
-    exe.rename(old)
+        old.rename(previous)
     try:
-        package.rename(exe)
+        exe.rename(old)
+        try:
+            package.rename(exe)
+        except OSError:
+            old.rename(exe)
+            raise
     except OSError:
-        old.rename(exe)
+        if previous.exists() and not old.exists():
+            previous.rename(old)
         raise
+    cleanup_retired(exe)
+
+
+def cleanup_retired(exe):
+    for retired in exe.parent.glob("CODEGA-retired-*.bak"):
+        if re.fullmatch(r"CODEGA-retired-[0-9a-f]{32}\.bak", retired.name):
+            try:
+                retired.unlink()
+            except OSError:
+                pass  # Still in use, try again on a later launch.

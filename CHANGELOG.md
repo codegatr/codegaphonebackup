@@ -1,5 +1,6 @@
-## CODEGA Phone Backup 1.4.0
+## CODEGA Phone Backup 1.4.1
 
+- Windows USB izleyicisi eski paketi kullanırken de güncelleme yapılabilir. Önceki sürüm kurulum bitene kadar korunur.
 - Yeni sürüm bulunduğunda animasyonlu güncelleme penceresi açılır. Güncellemeyi erteleyebilir veya devam eden işlem bittikten sonra başlatabilirsiniz.
 - İndirme yüzdesi alınan baytlara göre hesaplanır. Kurulumdan önce paketin boyutu ve SHA-256 değeri doğrulanır.
 - USB okuma hatalarında bağlı cihaz için bir ek deneme yapılır. Bağlantı kaybı ve yarım kalan taramalar başarı olarak işaretlenmez.

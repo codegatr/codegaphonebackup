@@ -1,6 +1,6 @@
 import ctypes as c
 from ctypes import wintypes as wt
-import hashlib, time, sys, subprocess
+import hashlib, time, sys, subprocess, os
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parent
@@ -53,7 +53,11 @@ class Edge:
 
 
 def launch():
-    subprocess.Popen([sys.executable, "--app"], cwd=DATA)
+    subprocess.Popen(
+        [sys.executable, "--app"],
+        cwd=DATA,
+        env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"),
+    )
 
 
 def watch():

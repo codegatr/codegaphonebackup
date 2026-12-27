@@ -357,6 +357,10 @@ if __name__ == "__main__":
     elif "--app" in sys.argv and CFG.is_file():
         import iphone, dashboard
 
+        if Path(sys.executable) == EXE:
+            from updates import cleanup_retired
+
+            cleanup_retired(EXE)
         dashboard.gui(iphone)
     else:
         wizard()

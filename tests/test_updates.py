@@ -82,3 +82,39 @@ class Updates(unittest.TestCase):
         with self.assertRaises(ValueError):
             u.replace(exe, package, u.parse(self.r)[2])
         self.assertEqual(exe.read_bytes(), b"old")
+
+    def test_locked_previous_watcher(self):
+        exe = self.p / "CODEGA.exe"
+        old = self.p / "CODEGA-previous.bak"
+        package = self.p / "package.part"
+        old.write_bytes(b"watcher")
+        exe.write_bytes(b"current")
+        package.write_bytes(b"new")
+        with patch.object(Path, "unlink", side_effect=PermissionError("locked")):
+            u.replace(exe, package, u.parse(self.r)[2])
+        self.assertEqual(exe.read_bytes(), b"new")
+        self.assertEqual(old.read_bytes(), b"current")
+        self.assertEqual(
+            next(self.p.glob("CODEGA-retired-*.bak")).read_bytes(), b"watcher"
+        )
+        u.cleanup_retired(exe)
+        self.assertFalse(list(self.p.glob("CODEGA-retired-*.bak")))
+
+    def test_failed_activation_restores_previous(self):
+        exe = self.p / "CODEGA.exe"
+        old = self.p / "CODEGA-previous.bak"
+        package = self.p / "package.part"
+        old.write_bytes(b"older")
+        exe.write_bytes(b"current")
+        package.write_bytes(b"new")
+        rename = Path.rename
+
+        def interrupt(src, dst):
+            if src == package:
+                raise OSError("locked")
+            return rename(src, dst)
+
+        with patch.object(Path, "rename", interrupt), self.assertRaises(OSError):
+            u.replace(exe, package, u.parse(self.r)[2])
+        self.assertEqual(exe.read_bytes(), b"current")
+        self.assertEqual(old.read_bytes(), b"older")
