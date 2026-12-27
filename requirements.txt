@@ -1,0 +1,2 @@
+pywin32>=311,<313
+pyinstaller>=6.17,<7

@@ -1,0 +1,53 @@
+from pathlib import Path
+from unittest.mock import patch
+import tempfile, unittest, io, hashlib
+import updates as u
+
+
+class Updates(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.p = Path(self.folder.name)
+        self.url = f"{u.SITE}/download/v2.0.0/{u.ASSET}"
+        self.a = {
+            "name": u.ASSET,
+            "digest": "sha256:" + hashlib.sha256(b"new").hexdigest(),
+            "size": 3,
+            "browser_download_url": self.url,
+        }
+        self.r = {"tag_name": "v2.0.0", "assets": [self.a]}
+
+    def test_versions(self):
+        self.assertGreater(u.numbers("v1.10.0"), u.numbers("1.9.9"))
+        for v in ("2.0.0", "2.0.1"):
+            self.assertIsNone(u.parse(self.r, v))
+        self.assertIsNone(u.parse(dict(self.r, prerelease=True)))
+        with self.assertRaises(ValueError):
+            u.numbers("v1.0.0-rc")
+
+    def test_reject_untrusted(self):
+        for change in (
+            {"digest": None},
+            {"size": u.LIMIT + 1},
+            {"browser_download_url": "https://example.org/x.exe"},
+        ):
+            with self.assertRaises(ValueError):
+                u.parse(dict(self.r, assets=[dict(self.a, **change)]))
+
+    def test_bad_download(self):
+        for data in [b"bad", b"ne", b"newmore"]:
+            with patch.object(u, "get", return_value=io.BytesIO(data)):
+                with self.assertRaises(ValueError):
+                    u.download(u.parse(self.r), self.p)
+            self.assertFalse(list(self.p.iterdir()))
+
+    def test_replace(self):
+        exe = self.p / "CODEGA.exe"
+        exe.write_bytes(b"old")
+        release = u.parse(self.r)
+        with patch.object(u, "get", return_value=io.BytesIO(b"new")):
+            new = u.download(release, self.p)
+        u.replace(exe, new, release[2])
+        self.assertEqual(exe.read_bytes(), b"new")
+        self.assertEqual((self.p / "CODEGA-previous.bak").read_bytes(), b"old")
