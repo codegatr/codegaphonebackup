@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as temp:
     def go():
         iphone.run(("export", [a]))
         result = list(iphone.events.queue)[-1]
-        print(result)
+        print(result[-1])
         return result[-1]
 
     assert go() == [3, 1, 1, 0]
@@ -46,3 +46,4 @@ with tempfile.TemporaryDirectory() as temp:
     assert go() == [0, 0, 0, 3]
     assert not list(dest.rglob("*.part"))
     print("OK")
+
