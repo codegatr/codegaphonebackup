@@ -24,7 +24,18 @@ Windows üzerinden iPhone fotoğraflarını ve videolarını USB ile tek yönlü
 - Bir dosyayı silmeden önce arşivden gerçekten açıldığını ve ikinci kopyanız olduğunu kontrol edin.
 - Ekran görüntülerindeki değerler örnektir. Şu anda yalnızca iPhone desteklenir.
 
+## Yarım kalan yedeklemeler
+
+Kabloyu yeniden bağlayıp telefonu açın. Hızlı tarama daha önce kaydedilmiş ve boyutu eşleşen dosyaları atlar. Son dosya yarım kaldıysa baştan aktarılır. Kaynak dosya değişmiş ancak boyut ve tarih aynı kalmışsa **Derin tara** seçeneğini kullanın.
+
+**Medyayı doğrula** kayıtlı medyayı SHA-256 ile karşılaştırır. Eksik veya değişmiş dosyalar için sonraki taramada telefondan yeni bir kopya alınmaya çalışılır. Çakışan dosyalar korunur. Telefondan silinen veya yalnızca Apple paketinden gelmiş öğeler için özgün kaynağı tekrar sağlamanız gerekebilir. Hataları Raporlar klasöründe ve .kayit/sorunlar.txt içinde inceleyin.
+
 ## Güncellemeler
+
+![Animasyonlu güncelleme akışı, örnek paket boyutları](docs/update.gif)
+
+**Daha sonra** pencereyi kapatır. **İşlem bitince güncelle** seçeneği aktif yedekleme işleminin sonlanmasını bekler. Pencereyi bekleme aşamasında kapatmak sıradaki güncellemeyi iptal eder. İndirme başladıktan sonra kapatırsanız güncelleme arka planda devam eder. Yeni sürümü kullanmak için uygulamayı kapatıp tekrar açın.
+
 
 Açılışta GitHub Releases üzerinden son sürüm denetlenir. Ağ hatası yedeklemeyi engellemez. Sol alttaki sürüm satırı elle denetleme ve güncelleme içindir. Kullanıcı onayından sonra beklenen depoya ait paket indirilir. Boyutu ve GitHub'ın bildirdiği SHA-256 değeri doğrulanır. Yeni sürüm sonraki açılışta çalışır. Önceki uygulama dosyası yerelde CODEGA-previous.bak adıyla tutulur. Bu doğrulama bir yayıncı imzası değildir. Kurulum dosyası kod imzasızdır.
 

@@ -18,8 +18,6 @@ PyInstaller.__main__.run(
         "win32timezone",
         "--exclude-module",
         "numpy",
-        "--exclude-module",
-        "PIL",
         "setup.py",
     ]
 )

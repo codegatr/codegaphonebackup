@@ -1,8 +1,9 @@
-## CODEGA Phone Backup 1.3.0
+## CODEGA Phone Backup 1.4.0
 
-- Yedekleme, Araçlar ve Geçmiş sekmeleriyle sadeleştirilmiş Windows arayüzü.
-- Açılışta arka planda sürüm denetimi ve onaylı güncelleme. Kurulum öncesi paket boyutu ve SHA-256 doğrulaması.
-- USB aktarımı ayrı süreçte çalışır. Yanıt vermeyen bir aktarımı Durdur düğmesiyle sonlandırabilirsiniz.
-- Apple ZIP paketleri için tek yönlü içe aktarma ve arşiv raporları.
+- Yeni sürüm bulunduğunda animasyonlu güncelleme penceresi açılır. Güncellemeyi erteleyebilir veya devam eden işlem bittikten sonra başlatabilirsiniz.
+- İndirme yüzdesi alınan baytlara göre hesaplanır. Kurulumdan önce paketin boyutu ve SHA-256 değeri doğrulanır.
+- USB okuma hatalarında bağlı cihaz için bir ek deneme yapılır. Bağlantı kaybı ve yarım kalan taramalar başarı olarak işaretlenmez.
+- Aktarımdan önce hedef kimliği ve boş alan kontrol edilir. Medya doğrulamasında belirlenen eksik veya hasarlı dosyalar, kaynak hâlâ telefondaysa sonraki USB taramasında yeniden alınır. Önceki içerik üzerine yazılmaz.
+- Yarım kalan kayıt satırları raporlanır. Geçerli kayıtlar korunur.
 
-Windows 64 bit için CODEGA-Setup.exe dosyasını kullanın. Paket kod imzasızdır. Bu sürüm iPhone destekler.
+Windows 64 bit için CODEGA-Setup.exe dosyasını kullanın. Paket kod imzasızdır. 1.3.0’dan geçerken eski güncelleme ekranını görürsünüz. Yeni pencere 1.4.0’dan sonraki güncellemelerde açılır.

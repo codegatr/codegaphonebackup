@@ -51,3 +51,34 @@ class Updates(unittest.TestCase):
         u.replace(exe, new, release[2])
         self.assertEqual(exe.read_bytes(), b"new")
         self.assertEqual((self.p / "CODEGA-previous.bak").read_bytes(), b"old")
+
+    def test_progress(self):
+        seen = []
+        with patch.object(u, "get", return_value=io.BytesIO(b"new")):
+            u.download(u.parse(self.r), self.p, seen.append)
+        self.assertEqual(seen, [3])
+
+    def test_rollback_on_failed_activation(self):
+        exe = self.p / "CODEGA.exe"
+        exe.write_bytes(b"previous")
+        package = self.p / "update.part"
+        package.write_bytes(b"new")
+        rename = Path.rename
+
+        def interrupt(src, dest):
+            if src == package:
+                raise OSError("locked")
+            return rename(src, dest)
+
+        with patch.object(Path, "rename", interrupt), self.assertRaises(OSError):
+            u.replace(exe, package, u.parse(self.r)[2])
+        self.assertEqual(exe.read_bytes(), b"previous")
+
+    def test_download_mutation(self):
+        exe = self.p / "CODEGA.exe"
+        exe.write_bytes(b"old")
+        package = self.p / "changed.part"
+        package.write_bytes(b"bad")
+        with self.assertRaises(ValueError):
+            u.replace(exe, package, u.parse(self.r)[2])
+        self.assertEqual(exe.read_bytes(), b"old")

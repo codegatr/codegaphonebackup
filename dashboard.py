@@ -107,31 +107,44 @@ def gui(app, test=False):
         threading.Thread(target=task, daemon=True).start()
         draw()
 
+    def show_panel():
+        from update_panel import UpdatePanel
+
+        existing = state.get("panel")
+        if existing and existing.alive():
+            existing.w.lift()
+            return
+        if not state["release"]:
+            return
+        state["panel"] = UpdatePanel(
+            w, state["release"], lambda: state["busy"], begin_update
+        )
+
     def upgrade():
         if state["updating"]:
             return
-        release = state["release"]
-        if not release:
+        if not state["release"]:
             return check_release()
-        if state["busy"]:
-            return messagebox.showinfo(
-                "Yeni sürüm", "Yedekleme bittikten sonra güncellemeyi kurabilirsiniz."
-            )
+        show_panel()
+
+    def begin_update():
+        release = state["release"]
+        if state["updating"] or state["busy"] or not release:
+            return
         if not getattr(sys, "frozen", False) or Path(sys.executable) != EXE:
             import webbrowser
 
+            state["panel"].close()
             return webbrowser.open(updates.SITE)
-        if not messagebox.askyesno(
-            "CODEGA güncellemesi",
-            f"{release[0]} GitHub’dan indirilsin ve kurulsun mu?\n\nMevcut yedekler ve ayarlar korunur. Yeni sürüm sonraki açılışta çalışır.",
-        ):
-            return
         state.update(updating=True, status="Güncelleme indiriliyor…")
         draw()
 
         def task():
             try:
-                package = updates.download(release, DATA)
+                package = updates.download(
+                    release, DATA, lambda n: changes.put(("bytes", n))
+                )
+                changes.put(("verifying", None))
                 try:
                     updates.replace(EXE, package, release[2])
                 finally:
@@ -274,6 +287,10 @@ def gui(app, test=False):
     def start(mode=False):
         if state["busy"] or state["updating"]:
             return
+        if state.get("installed"):
+            return messagebox.showinfo(
+                BRAND, "Güncelleme kuruldu. Yeni işlem için uygulamayı yeniden açın."
+            )
         state.update(
             mode=mode,
             busy=True,
@@ -333,7 +350,7 @@ def gui(app, test=False):
             765, 37, "iPhone bağlı" if state["usb"] else "USB bekleniyor", 13, INK, True
         )
         txt(977, 37, "Ayarlar", 14, BLUE if not state["busy"] else GRAY, True, "e")
-        if not state["busy"] and not state["updating"]:
+        if not state["busy"] and not state["updating"] and not state.get("installed"):
             action(899, 14, 79, 46, settings)
         data = state["data"]
         rows = data[2] if data else []
@@ -447,6 +464,14 @@ def gui(app, test=False):
         headline = state["title"]
         txt(51, 157, headline[:35], 31 if len(headline) < 27 else 23, "white", True)
         detail = state["detail"].replace("\n", " ")
+        if len(detail) > 53:
+            action(
+                46,
+                171,
+                452,
+                40,
+                lambda: messagebox.showinfo(state["title"], state["detail"]),
+            )
         txt(52, 192, detail[:53] + ("…" if len(detail) > 53 else ""), 14, "#D3DFF9")
         if state["busy"]:
             btn(52, 227, "Durdur", halt, "red", 146)
@@ -455,6 +480,8 @@ def gui(app, test=False):
             c.create_rectangle(
                 x, 279, x + 82, 282, fill="#66BDFF", outline="", tags="pulse"
             )
+        elif state.get("installed"):
+            btn(52, 227, "Uygulamayı kapat", w.destroy, "mint", 146)
         else:
             btn(52, 227, "Şimdi yedekle", start, "mint", 146)
         if state["counts"] is not None:
@@ -560,6 +587,20 @@ def gui(app, test=False):
         update = False
         while not changes.empty():
             what, v = changes.get()
+            panel = state.get("panel")
+            if what in ("bytes", "verifying"):
+                if panel and panel.alive():
+                    if what == "bytes":
+                        panel.received = v
+                    else:
+                        panel.stage = "checking"
+                state["status"] = (
+                    "Paket doğrulanıyor…"
+                    if what == "verifying"
+                    else f"İndiriliyor   %{int(v * 100 / state['release'][3])}"
+                )
+                update = True
+                continue
             if what in ("release", "offline", "installed", "failed"):
                 state.update(checking=False, updating=False)
                 if what == "release":
@@ -569,7 +610,11 @@ def gui(app, test=False):
                         if v
                         else "Güncel   ·   Tekrar denetle",
                     )
+                    if v:
+                        w.after_idle(show_panel)
                 elif what == "installed":
+                    if panel and panel.alive():
+                        panel.stage = "done"
                     state.update(
                         release=None,
                         installed=True,
@@ -577,7 +622,10 @@ def gui(app, test=False):
                     )
                 elif what == "failed":
                     state.update(status="Güncelleme başarısız   ·   Yeniden dene")
-                    messagebox.showerror("Güncelleme", v)
+                    if panel and panel.alive():
+                        panel.stage = "error"
+                    else:
+                        messagebox.showerror("Güncelleme", v)
                 else:
                     state.update(status="Sürüm kontrol edilemedi   ·   Yeniden dene")
                 update = True
@@ -663,5 +711,5 @@ def gui(app, test=False):
     else:
         w.after(50, check_release)
         if state["usb"]:
-            w.after(200, lambda: start() if not state["busy"] else None)
+            start()
     w.mainloop()

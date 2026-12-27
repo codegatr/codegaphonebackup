@@ -52,7 +52,7 @@ def latest():
         return parse(json.loads(r.read(1048576)))
 
 
-def download(release, folder):
+def download(release, folder, progress=None):
     tag, url, h, size = release
     if url != f"https://github.com/{REPO}/releases/download/{tag}/{ASSET}" or numbers(
         tag
@@ -68,6 +68,8 @@ def download(release, folder):
                     raise ValueError("Paket beklenenden büyük.")
                 digest.update(chunk)
                 f.write(chunk)
+                if progress:
+                    progress(f.tell())
             f.flush()
             os.fsync(f.fileno())
         if path.stat().st_size != size or digest.hexdigest() != h:

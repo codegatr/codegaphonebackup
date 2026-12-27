@@ -148,7 +148,11 @@ def store(root, src, group, name, size):
         {".vcf"} if group == "Rehber" else PHOTO if group == "Resimler" else VIDEO
     ):
         raise ValueError("Geçersiz dosya adı")
+    if os.path.isreserved(name) or folder.is_symlink() or folder.is_junction():
+        raise ValueError("Geçersiz hedef adı veya klasör bağlantısı.")
     out = folder / name
+    if shutil.disk_usage(folder).free < size + 10485760:
+        raise OSError("Yedek hedefinde boş alan yetersiz.")
     with tempfile.NamedTemporaryFile(dir=folder, suffix=".part", delete=False) as f:
         tmp = Path(f.name)
         try:
@@ -164,6 +168,8 @@ def store(root, src, group, name, size):
             raise OSError("NAS kopyası doğrulanamadı.")
         k = 0
         while out.exists():
+            if out.is_symlink() or out.is_junction():
+                raise OSError("Dosya bağlantısı atlandı.")
             if out.stat().st_size == size and digest(out) == sha:
                 return out, sha, False
             k += 1
@@ -180,41 +186,80 @@ def store(root, src, group, name, size):
         tmp.unlink(missing_ok=True)
 
 
-def read_index(path):
+def read_index(path, invalid=None):
     records = {}
     if path.exists():
         with path.open("rb") as f:
-            for line in f:
+            for number, line in enumerate(f, 1):
+                if not line.strip():
+                    continue
                 try:
-                    key, group, name, n, h = json.loads(line)
+                    row = json.loads(line)
+                    if not isinstance(row, list):
+                        raise ValueError
+                    key, group, name, n, h = row
                     if (
-                        group in ("Resimler", "Videolar")
+                        isinstance(key, str)
+                        and key
+                        and type(n) is int
+                        and n >= 0
+                        and isinstance(name, str)
+                        and name not in ("", ".", "..")
+                        and not os.path.isreserved(name)
+                        and group in ("Resimler", "Videolar")
                         and Path(name).name == name
                         and ":" not in name
                         and re.fullmatch("[0-9a-f]{64}", h)
                     ):
                         records[key] = (group, name, n, h)
+                    else:
+                        raise ValueError
                 except (ValueError, TypeError):
-                    pass
+                    if invalid is not None:
+                        invalid.append(number)
     return records
 
 
-def transfer(root, idx, db, key, group, name, size, get_source, fast=True):
+def transfer(root, idx, db, key, group, name, size, get_source, fast=True, damaged=()):
     if fast and key in db:
         g, old, n, h = db[key]
         p = root / g / old
-        if group == g and n == size and p.is_file() and p.stat().st_size == n:
+        if (
+            group == g
+            and n == size
+            and not p.is_symlink()
+            and p.is_file()
+            and p.stat().st_size == n
+            and (g, old) not in damaged
+        ):
             return False
-    out, h, new = store(root, get_source(), group, name, size)
+    ensure_target(root)
+    if shutil.disk_usage(root).free < size + 10485760:
+        raise OSError("Hedefte yeterli alan yok. Alan açıp yeniden deneyin.")
+    source = get_source()
+    ensure_target(root)
+    out, h, new = store(root, source, group, name, size)
     row = (group, out.name, size, h)
     if db.get(key) == row:
         return new
     with idx.open("ab") as f:
-        f.write((json.dumps([key, *row], ensure_ascii=False) + "\n").encode())
+        f.write(("\n" + json.dumps([key, *row], ensure_ascii=False) + "\n").encode())
         f.flush()
         os.fsync(f.fileno())
     db[key] = row
     return new
+
+
+def retry_transient(attempt, notify, attached):
+    try:
+        return attempt()
+    except (RuntimeError, pywintypes.com_error):
+        if not attached():
+            raise ConnectionError("Telefon bağlantısı kesildi.")
+        notify()
+        if stop.wait(1.5):
+            raise Cancelled
+        return attempt()
 
 
 def run(verify=False, root=ROOT):
@@ -244,7 +289,10 @@ def run(verify=False, root=ROOT):
                 "Yedek klasörüne erişilemiyor. Hedef bağlantısını kontrol edin."
             )
         for group in ("Resimler", "Videolar", ".kayit"):
-            (root / group).mkdir(exist_ok=True)
+            folder = root / group
+            if folder.is_symlink() or folder.is_junction():
+                raise OSError("Hedef klasörü bir bağlantı.")
+            folder.mkdir(exist_ok=True)
         try:
             lock = win32file.CreateFile(
                 str(root / ".kayit" / "sync.lock"),
@@ -260,7 +308,21 @@ def run(verify=False, root=ROOT):
                 raise RuntimeError("Başka bir eşitleme açık.")
             raise
         idx = root / ".kayit" / "dosyalar.jsonl"
-        db = read_index(idx)
+        invalid = []
+        db = read_index(idx, invalid)
+        repair = root / ".kayit" / "repair.json"
+        damaged = set()
+        if repair.is_file():
+            damaged = {tuple(x) for x in json.loads(repair.read_text(encoding="utf8"))}
+        if invalid:
+            counts[3] += len(invalid)
+            (root / ".kayit" / "okunamayan-satirlar.txt").write_text(
+                "\n".join(map(str, invalid)), encoding="utf8"
+            )
+            report(
+                "Arşiv kaydı eksik",
+                f"{len(invalid)} satır okunamadı. Geçerli kayıtlar korunuyor.",
+            )
         if isinstance(verify, tuple):
             if verify[0] == "export":
                 from apple_export import send
@@ -275,22 +337,35 @@ def run(verify=False, root=ROOT):
         if verify:
             unique = {(g, name): (n, h) for g, name, n, h in db.values()}
             errors = []
+            broken = []
             for pos, ((g, name), (n, h)) in enumerate(unique.items(), 1):
                 check()
                 report("Arşiv doğrulanıyor", f"{pos} / {len(unique)}    {name}")
                 p = root / g / name
-                if not p.is_file() or p.stat().st_size != n or digest(p) != h:
+                if (
+                    p.is_symlink()
+                    or not p.is_file()
+                    or p.stat().st_size != n
+                    or digest(p) != h
+                ):
                     errors.append(g + "/" + name)
+                    broken.append((g, name))
                     counts[3] += 1
                 else:
                     counts[2] += 1
+            ensure_target(root)
+            temp = repair.with_suffix(".new")
+            temp.write_text(json.dumps(broken), encoding="utf8")
+            temp.replace(repair)
+            if invalid:
+                errors.append(f"Okunamayan kayıt satırı sayısı {len(invalid)}")
             if errors:
                 (root / ".kayit" / "sorunlar.txt").write_text(
                     "\n".join(errors), encoding="utf-8"
                 )
                 report(
                     "Eksik veya değişmiş dosya var",
-                    "Liste .kayit\\sorunlar.txt dosyasında. Derin tarama ile tekrar aktarabilirsiniz.",
+                    "Sonraki USB taraması eksik medyayı yeniden dener.",
                 )
             else:
                 report(
@@ -335,6 +410,18 @@ def run(verify=False, root=ROOT):
         power(0x80000001)
         report("iPhone taranıyor", phone.Name)
         seen = 0
+        failures = []
+
+        def note_failure(path, exc):
+            failures.append(path)
+            counts[3] += 1
+            folder = root / "Raporlar"
+            folder.mkdir(exist_ok=True)
+            with (folder / "USB-hatalari.txt").open("a", encoding="utf8") as log:
+                log.write(
+                    time.strftime("%Y-%m-%d %H:%M:%S ") + path + "  " + str(exc) + "\n"
+                )
+
         for entry in walk(phone.GetFolder, notify=report):
             if entry is None:
                 counts[3] += 1
@@ -348,27 +435,48 @@ def run(verify=False, root=ROOT):
                 report("Yedekleniyor", name)
             import contextlib
 
-            with contextlib.ExitStack() as stack:
+            if seen % 100 == 1:
+                ensure_target(root)
 
-                def source():
-                    d = stack.enter_context(
-                        tempfile.TemporaryDirectory(
-                            prefix="iphone-", ignore_cleanup_errors=True
+            def attempt():
+                with contextlib.ExitStack() as stack:
+
+                    def source():
+                        d = stack.enter_context(
+                            tempfile.TemporaryDirectory(
+                                prefix="iphone-", ignore_cleanup_errors=True
+                            )
                         )
-                    )
-                    return fetch(shell, item, Path(d), size)
+                        return fetch(shell, item, Path(d), size)
 
-                new = transfer(
-                    root,
-                    idx,
-                    db,
-                    key,
-                    group,
-                    name,
-                    size,
-                    source,
-                    bool(stamp) and verify is not None,
+                    return transfer(
+                        root,
+                        idx,
+                        db,
+                        key,
+                        group,
+                        name,
+                        size,
+                        source,
+                        bool(stamp) and verify is not None,
+                        damaged,
+                    )
+
+            try:
+                new = retry_transient(
+                    attempt,
+                    lambda: report("Tekrar deneniyor", name),
+                    lambda: PAIR.read_text().strip() in connected(),
                 )
+            except (RuntimeError, pywintypes.com_error, ValueError) as err:
+                note_failure(relative, err)
+                if PAIR.read_text().strip() not in connected():
+                    raise ConnectionError("Telefon bağlantısı kesildi.") from err
+                if len(failures) >= 5:
+                    raise RuntimeError(
+                        "Beş dosya okunamadı. Raporlar / USB-hatalari.txt"
+                    ) from err
+                continue
             counts[(0 if group == "Resimler" else 1) if new else 2] += 1
         if not seen:
             report(
@@ -379,11 +487,19 @@ def run(verify=False, root=ROOT):
             f.IsFolder and f.GetFolder.Items().Count for f in phone.GetFolder.Items()
         ):
             report("Bağlantı kesildi", "Telefonu bağlayıp tekrar tarayın.")
+        elif failures or invalid:
+            report(
+                "Tarama eksik",
+                f"{len(failures)} dosya hatası, {len(invalid)} kayıt hatası. Raporları kontrol edin.",
+            )
         else:
+            ensure_target(root)
             report(
                 "Tarama tamamlandı",
                 f"{seen} medya dosyası işlendi. Desteklenmeyen dosya sayısı {counts[3]}.",
             )
+    except ConnectionError as exc:
+        report("Bağlantı kesildi", str(exc))
     except Cancelled:
         report("Durduruldu", "Doğrulanmış kopyalar korundu.")
     except Exception as e:
